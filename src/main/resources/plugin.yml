@@ -2,8 +2,9 @@ name: TransferClaimBlocks
 version: '1.0-SNAPSHOT'
 main: com.birdflop.transferClaimBlocks.TransferClaimBlocks
 api-version: '1.21'
+depend: [GriefPrevention]
 commands:
   transferclaimblocks:
     permission: transferclaimblocks.command.transferclaimblocks
     default: op
-    usage: /<command>
+    usage: /<command> <player> <quantity>

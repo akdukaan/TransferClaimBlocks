@@ -1,6 +1,8 @@
 package com.birdflop.transferClaimBlocks;
 
+import me.ryanhamshire.GriefPrevention.DataStore;
 import me.ryanhamshire.GriefPrevention.GriefPrevention;
+import me.ryanhamshire.GriefPrevention.PlayerData;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
@@ -13,8 +15,7 @@ import org.jetbrains.annotations.NotNull;
 public class CommandTransferclaimblocks implements CommandExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        if (!sender.hasPermission("transferclaimblocks.command.transferclaimblocks")) {
-            sender.sendMessage(Bukkit.permissionMessage());
+        if (!command.testPermission(sender)) { // sends the permission message itself
             return true;
         }
         if (args.length < 2) {
@@ -26,11 +27,11 @@ public class CommandTransferclaimblocks implements CommandExecutor {
         }
         Player player = (Player) sender;
         OfflinePlayer getter = Bukkit.getOfflinePlayer(args[0]);
-        if (player.getName().equals(getter.getName())) {
+        if (player.getUniqueId().equals(getter.getUniqueId())) {
             sender.sendMessage(ChatColor.DARK_RED + "You cannot send blocks to yourself");
             return true;
         }
-        if (!getter.hasPlayedBefore()) {
+        if (!getter.isOnline() && !getter.hasPlayedBefore()) {
             sender.sendMessage(ChatColor.DARK_RED + "That player does not exist");
             return true;
         }
@@ -45,17 +46,31 @@ public class CommandTransferclaimblocks implements CommandExecutor {
             sender.sendMessage(ChatColor.DARK_RED + "You must send a positive number of claim blocks");
             return true;
         }
-        int remaining = GriefPrevention.instance.dataStore.getPlayerData(player.getUniqueId()).getRemainingClaimBlocks();
-        if (sent > remaining) {
+        DataStore dataStore = GriefPrevention.instance.dataStore;
+        PlayerData senderData = dataStore.getPlayerData(player.getUniqueId());
+        PlayerData getterData = dataStore.getPlayerData(getter.getUniqueId());
+        if (sent > senderData.getRemainingClaimBlocks()) {
             sender.sendMessage(ChatColor.DARK_RED + "You do not have enough claim blocks for that");
             return true;
         }
-        GriefPrevention.instance.dataStore.getPlayerData(player.getUniqueId()).setBonusClaimBlocks(GriefPrevention.instance.dataStore.getPlayerData(player.getUniqueId()).getBonusClaimBlocks() - sent);
-        GriefPrevention.instance.dataStore.getPlayerData(getter.getUniqueId()).setBonusClaimBlocks(GriefPrevention.instance.dataStore.getPlayerData(getter.getUniqueId()).getBonusClaimBlocks() + sent);
+        int senderBonus;
+        int getterBonus;
+        try {
+            senderBonus = Math.subtractExact(senderData.getBonusClaimBlocks(), sent);
+            getterBonus = Math.addExact(getterData.getBonusClaimBlocks(), sent);
+        } catch (ArithmeticException e) {
+            sender.sendMessage(ChatColor.DARK_RED + "That player cannot receive that many claim blocks");
+            return true;
+        }
+        senderData.setBonusClaimBlocks(senderBonus);
+        getterData.setBonusClaimBlocks(getterBonus);
+        // Save both now, or a restart loses an offline player's blocks and a crash can duplicate them
+        dataStore.savePlayerDataSync(player.getUniqueId(), senderData);
+        dataStore.savePlayerDataSync(getter.getUniqueId(), getterData);
 
         sender.sendMessage(ChatColor.GREEN + "You sent " + sent + " claim blocks to " + getter.getName());
-        if (getter.isOnline()) {
-            Player rec = (Player) getter;
+        Player rec = getter.getPlayer();
+        if (rec != null) {
             rec.sendMessage(ChatColor.GREEN + "You received " + sent + " claim blocks from " + player.getName());
         }
         return true;
