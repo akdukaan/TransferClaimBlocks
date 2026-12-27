@@ -1,5 +1,5 @@
 name: TransferClaimBlocks
-version: '1.0-SNAPSHOT'
+version: '${project.version}'
 main: com.birdflop.transferClaimBlocks.TransferClaimBlocks
 api-version: '1.21'
 depend: [GriefPrevention]
