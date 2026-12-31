@@ -9,6 +9,7 @@ public final class TransferClaimBlocks extends JavaPlugin {
     @Override
     public void onEnable() {
         // Plugin startup logic
+        UpdateChecker.run(this, "transferclaimblocks");
         getCommand("transferclaimblocks").setExecutor(new CommandTransferclaimblocks());
 
     }
